@@ -45,11 +45,11 @@ export async function onRequestPost({request,env}){
   if(!token)return json({error:'Verification required'},400);
   let verification;
   try{
-    const response=await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({secret:env.TURNSTILE_SECRET_KEY,response:token,remoteip:request.headers.get('CF-Connecting-IP')||''})});
+    const response=await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify',{method:'POST',signal:AbortSignal.timeout(10_000),headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({secret:env.TURNSTILE_SECRET_KEY,response:token,remoteip:request.headers.get('CF-Connecting-IP')||''})});
     if(!response.ok)return json({error:'Verification temporarily unavailable'},503);
     verification=await response.json();
   }catch{return json({error:'Verification temporarily unavailable'},503)}
-  if(!verification?.success||verification.hostname!==new URL(request.url).hostname||verification.action!=='iho_join')return json({error:'Verification failed'},403);
+  if(verification?.success!==true||verification.hostname!==new URL(request.url).hostname||verification.action!=='iho_join')return json({error:'Verification failed'},403);
   const id=uuid(),eventId=uuid(),optIn=body.updates_opt_in?1:0,now=new Date().toISOString();
   try{
     await env.IHO_INTAKE_DB.batch([
