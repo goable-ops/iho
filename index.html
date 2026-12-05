@@ -1384,13 +1384,14 @@ footer{
           </div>
           <div class="fld"><label for="fno">What is on your mind for your trust? (optional)</label><textarea id="fno" placeholder="Tell us a bit about your situation. What is your trust dealing with right now? What would you love to see change?"></textarea></div>
           <div class="fld"><label style="display:flex;gap:10px;align-items:flex-start"><input id="fupdates" type="checkbox" style="width:auto;margin-top:4px"/> <span>Yes, send me occasional Iho development updates about the whānau pilot, governance, whakapapa and whenua tools. I can unsubscribe at any time.</span></label></div>
+          <div id="eoi-turnstile" style="margin-top:12px"></div>
           <button class="f-btn" id="eoi-submit" onclick="sub()">Yes. I want this for my trust.</button>
           <p id="eoi-error" role="alert" style="display:none;color:#ffd8a8;margin-top:12px"></p>
           <p class="f-note">We use your details to respond to your enquiry. Development updates are optional and require your separate agreement. Do not include private whakapapa or sensitive trust information in this form.</p>
         </div>
         <div id="eoi-ok" class="f-ok r d2">
           <div class="f-tick">✓</div>
-          <h3>Tino pai. You are on the list.</h3>
+          <h3>Tino pai. We have received your enquiry.</h3>
           <p>Kia ora. We have received your registration and we will be in touch personally once we are ready for your trust.<br><br>If anything comes up in the meantime or you just want to kōrero, reach out any time.<br><br><a href="mailto:donna@iho.co.nz">donna@iho.co.nz</a></p>
         </div>
       </div>
@@ -1458,8 +1459,12 @@ window.addEventListener('load',()=>{
   document.querySelectorAll('#hero .r').forEach(el=>el.classList.add('in'));
 });
 
-// Enquiry intake: preserve current Formspree delivery until the secure Iho backend is deployed and verified.
+// Secure enquiry intake. The production endpoint validates the token before saving.
 let eoiSubmitting=false;
+let eoiWidgetId;
+window.onIhoTurnstileLoad=()=>{
+  eoiWidgetId=window.turnstile.render('#eoi-turnstile',{sitekey:'0x4AAAAAAGgqrXyKVFF78fIl',action:'iho_join',theme:'dark'});
+};
 async function sub(){
   if(eoiSubmitting)return;
   const get=id=>document.getElementById(id).value.trim();
@@ -1474,21 +1479,22 @@ async function sub(){
     error.textContent='Some details are too long. Please shorten them and try again.';
     error.style.display='block';return;
   }
+  const token=eoiWidgetId!==undefined&&window.turnstile?.getResponse(eoiWidgetId);
+  if(!token){error.textContent='Please complete the security verification and try again.';error.style.display='block';return;}
   eoiSubmitting=true;button.disabled=true;button.textContent='Sending your enquiry…';
   const updates=document.getElementById('fupdates').checked;
   try{
-    const response=await fetch('https://formspree.io/f/maqzldnw',{
+    const response=await fetch('/api/join',{
       method:'POST',
       headers:{'Content-Type':'application/json','Accept':'application/json'},
       body:JSON.stringify({
         name,email,trust,
         region:get('fr'),role:get('frl'),message:get('fno'),
-        development_updates_consent:updates?'yes':'no',
-        consent_notice_version:'iho-eoi-2026-11-15',
-        source:'iho.co.nz'
+        updates_opt_in:updates,turnstile_token:token
       })
     });
-    if(!response.ok)throw new Error('Submission not accepted');
+    const result=await response.json();
+    if(!response.ok||result.ok!==true)throw new Error('Submission not accepted');
     document.getElementById('eoi-form').style.display='none';
     const ok=document.getElementById('eoi-ok');
     ok.style.display='block';ok.classList.add('in');
@@ -1497,9 +1503,11 @@ async function sub(){
     error.textContent='We could not confirm your registration. Please try again, or email donna@iho.co.nz.';
     error.style.display='block';
   }finally{
+    if(eoiWidgetId!==undefined&&window.turnstile)window.turnstile.reset(eoiWidgetId);
     eoiSubmitting=false;button.disabled=false;button.textContent='Yes. I want this for my trust.';
   }
 }
 </script>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onIhoTurnstileLoad&amp;render=explicit" async defer></script>
 </body>
 </html>
