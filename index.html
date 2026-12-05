@@ -692,6 +692,20 @@ a{color:inherit;text-decoration:none}
   outline:none;transition:border-color .2s;
   -webkit-appearance:none;border-radius:0;
 }
+.fld input[type="checkbox"]{
+  appearance:auto;-webkit-appearance:checkbox;
+  width:20px;height:20px;min-width:20px;flex:0 0 20px;
+  padding:0;margin:2px 0 0;border:0;accent-color:var(--gold);
+  cursor:pointer;
+}
+.fld input[type="checkbox"]:focus-visible{
+  outline:2px solid var(--gold);outline-offset:3px;
+}
+.fld label.consent-label{
+  display:flex;gap:12px;align-items:flex-start;cursor:pointer;
+  color:var(--cream);font-size:13px;font-weight:400;
+  text-transform:none;letter-spacing:normal;line-height:1.5;
+}
 .fld select{cursor:pointer}
 .fld select option{background:var(--forest)}
 .fld input:focus,.fld select:focus,.fld textarea:focus{
@@ -1383,12 +1397,15 @@ footer{
             </select>
           </div>
           <div class="fld"><label for="fno">What is on your mind for your trust? (optional)</label><textarea id="fno" placeholder="Tell us a bit about your situation. What is your trust dealing with right now? What would you love to see change?"></textarea></div>
-          <button class="f-btn" onclick="sub()">Yes. I want this for my trust.</button>
-          <p class="f-note">Your details are kept private. We will only use them to get in touch about Iho.</p>
+          <div class="fld"><label class="consent-label"><input id="fupdates" type="checkbox"/> <span>Yes, send me occasional Iho development updates about the whānau pilot, governance, whakapapa and whenua tools. I can unsubscribe at any time.</span></label></div>
+          <div id="eoi-turnstile" style="margin-top:12px"></div>
+          <button class="f-btn" id="eoi-submit" onclick="sub()">Yes. I want this for my trust.</button>
+          <p id="eoi-error" role="alert" style="display:none;color:#ffd8a8;margin-top:12px"></p>
+          <p class="f-note">We use your details to respond to your enquiry. Development updates are optional and require your separate agreement. Do not include private whakapapa or sensitive trust information in this form.</p>
         </div>
         <div id="eoi-ok" class="f-ok r d2">
           <div class="f-tick">✓</div>
-          <h3>Tino pai. You are on the list.</h3>
+          <h3>Tino pai. We have received your enquiry.</h3>
           <p>Kia ora. We have received your registration and we will be in touch personally once we are ready for your trust.<br><br>If anything comes up in the meantime or you just want to kōrero, reach out any time.<br><br><a href="mailto:donna@iho.co.nz">donna@iho.co.nz</a></p>
         </div>
       </div>
@@ -1456,27 +1473,55 @@ window.addEventListener('load',()=>{
   document.querySelectorAll('#hero .r').forEach(el=>el.classList.add('in'));
 });
 
-// Form submit
-function sub(){
-  const n=document.getElementById('fn').value.trim();
-  const e=document.getElementById('fe').value.trim();
-  const t=document.getElementById('ft').value.trim();
-  if(!n||!e||!t){
-    alert('Please fill in your name, email and trust or marae name to register.');
-    return;
+// Secure enquiry intake. The production endpoint validates the token before saving.
+let eoiSubmitting=false;
+let eoiWidgetId;
+window.onIhoTurnstileLoad=()=>{
+  eoiWidgetId=window.turnstile.render('#eoi-turnstile',{sitekey:'0x4AAAAAAGgqrXyKVFF78fIl',action:'iho_join',theme:'dark'});
+};
+async function sub(){
+  if(eoiSubmitting)return;
+  const get=id=>document.getElementById(id).value.trim();
+  const name=get('fn'),email=get('fe'),trust=get('ft');
+  const error=document.getElementById('eoi-error'),button=document.getElementById('eoi-submit');
+  error.style.display='none';
+  if(!name||!email||!trust||!document.getElementById('fe').checkValidity()){
+    error.textContent='Please enter your name, a valid email address and your trust or marae name.';
+    error.style.display='block';return;
   }
-  fetch('https://formspree.io/f/maqzldnw',{
-    method:'POST',
-    headers:{'Content-Type':'application/json','Accept':'application/json'},
-    body:JSON.stringify({name:n,email:e,trust:t})
-  }).then(r=>{
+  if(name.length>120||email.length>254||trust.length>160||get('fno').length>2000){
+    error.textContent='Some details are too long. Please shorten them and try again.';
+    error.style.display='block';return;
+  }
+  const token=eoiWidgetId!==undefined&&window.turnstile?.getResponse(eoiWidgetId);
+  if(!token){error.textContent='Please complete the security verification and try again.';error.style.display='block';return;}
+  eoiSubmitting=true;button.disabled=true;button.textContent='Sending your enquiry…';
+  const updates=document.getElementById('fupdates').checked;
+  try{
+    const response=await fetch('/api/join',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','Accept':'application/json'},
+      body:JSON.stringify({
+        name,email,trust,
+        region:get('fr'),role:get('frl'),message:get('fno'),
+        updates_opt_in:updates,turnstile_token:token
+      })
+    });
+    const result=await response.json();
+    if(!response.ok||result.ok!==true)throw new Error('Submission not accepted');
     document.getElementById('eoi-form').style.display='none';
     const ok=document.getElementById('eoi-ok');
-    ok.style.display='block';
-    ok.classList.add('in');
+    ok.style.display='block';ok.classList.add('in');
     setTimeout(()=>ok.scrollIntoView({behavior:'smooth',block:'center'}),100);
-  });
+  }catch{
+    error.textContent='We could not confirm your registration. Please try again, or email donna@iho.co.nz.';
+    error.style.display='block';
+  }finally{
+    if(eoiWidgetId!==undefined&&window.turnstile)window.turnstile.reset(eoiWidgetId);
+    eoiSubmitting=false;button.disabled=false;button.textContent='Yes. I want this for my trust.';
+  }
 }
 </script>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onIhoTurnstileLoad&amp;render=explicit" async defer></script>
 </body>
 </html>

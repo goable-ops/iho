@@ -1,0 +1,27 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "iho",
+  "main": "worker.js",
+  "compatibility_date": "2026-11-14",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "observability": {
+    "enabled": true
+  },
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/api/join",
+      "/api/join/"
+    ]
+  },
+  "d1_databases": [
+    {
+      "binding": "IHO_INTAKE_DB",
+      "database_name": "iho-public-enquiries-production",
+      "database_id": "0049488d-5799-4a31-939f-ba7b99158ec5"
+    }
+  ]
+}
