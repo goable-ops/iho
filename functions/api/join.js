@@ -1,5 +1,6 @@
 // Cloudflare Pages Function. Deploy only with IHO_INTAKE_DB and TURNSTILE_SECRET_KEY configured.
-// This endpoint intentionally does not send mail; acknowledgement requires a separate tested mail worker.
+// Brevo is called only after the enquiry is durably saved.
+import { syncBrevo } from "../lib/brevo-intake.mjs";
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}});
 const clean=(x,max)=>typeof x==='string'&&x.trim().length<=max?x.trim():'';
 async function readBody(request){
@@ -59,6 +60,21 @@ export async function onRequestPost({request,env}){
       env.IHO_INTAKE_DB.prepare('INSERT INTO iho_interest_events(id,enquiry_id,event_type,actor,detail) VALUES(?,?,?,?,?)')
       .bind(eventId,id,'submitted','public-form',optIn?'updates-opt-in':'enquiry-only')
     ]);
+    try {
+      await syncBrevo({email,name,optIn:body.updates_opt_in,reference:id},env.BREVO_API_KEY);
+      await env.IHO_INTAKE_DB.batch([
+        env.IHO_INTAKE_DB.prepare("UPDATE iho_interest_enquiries SET acknowledgement_status='sent' WHERE id=?").bind(id),
+        env.IHO_INTAKE_DB.prepare('INSERT INTO iho_interest_events(id,enquiry_id,event_type,actor,detail) VALUES(?,?,?,?,?)').bind(uuid(),id,'brevo_synced','system','acknowledgement accepted')
+      ]);
+    } catch {
+      // Enquiry stays saved; flag failure for internal follow-up. Do not invite a duplicate submission.
+      try {
+        await env.IHO_INTAKE_DB.batch([
+          env.IHO_INTAKE_DB.prepare("UPDATE iho_interest_enquiries SET acknowledgement_status='failed' WHERE id=?").bind(id),
+          env.IHO_INTAKE_DB.prepare('INSERT INTO iho_interest_events(id,enquiry_id,event_type,actor,detail) VALUES(?,?,?,?,?)').bind(uuid(),id,'brevo_sync_failed','system','review required')
+        ]);
+      } catch { console.error(JSON.stringify({message:'Iho acknowledgement status update failed',reference:id})); }
+    }
     return json({ok:true,reference:id},201);
   }catch(e){
     // A unique email+trust constraint prevents duplicate registrations; do not expose DB details.
