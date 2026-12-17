@@ -61,6 +61,8 @@ test('intake validates origin, payload and Turnstile and stores the record and a
   assert.equal(rows[1].updates_opt_in,1);
   assert.ok(rows[1].updates_opt_in_at);
   assert.ok(rows.every(row=>row.next_followup_at));
-  assert.equal(sqlite.prepare('SELECT count(*) AS n FROM iho_interest_events').get().n,2);
+  assert.equal(sqlite.prepare('SELECT count(*) AS n FROM iho_interest_events').get().n,4);
+  assert.equal(sqlite.prepare("SELECT count(*) AS n FROM iho_interest_events WHERE event_type='submitted'").get().n,2);
+  assert.equal(sqlite.prepare("SELECT count(*) AS n FROM iho_interest_events WHERE event_type='brevo_sync_failed'").get().n,2);
   sqlite.close();
 });
