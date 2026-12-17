@@ -8,10 +8,19 @@ const origin = 'https://iho.co.nz';
 const fixture = { name:'Fictional Person',email:'fictional@example.invalid',trust:'Example Trust',
   region:'Bay of Plenty',role:'Trustee',message:'Fictional enquiry',updates_opt_in:false,turnstile_token:'fixture' };
 
-test('existing site assets are delegated and intake fails closed without bindings', async () => {
+test('existing site assets are delegated and the intake endpoint is crawl-safe', async () => {
   const env = { ASSETS:{ fetch: request => new Response(new URL(request.url).pathname) } };
   assert.equal(await (await worker.fetch(new Request(origin),env)).text(),'/');
-  assert.equal((await worker.fetch(new Request(origin+'/api/join'),env)).status,405);
+  const discovery = await worker.fetch(new Request(origin+'/api/join'),env);
+  assert.equal(discovery.status,200);
+  assert.equal(discovery.headers.get('x-robots-tag'),'noindex, nofollow');
+  assert.equal((await discovery.json()).method,'POST');
+  const head = await worker.fetch(new Request(origin+'/api/join',{method:'HEAD'}),env);
+  assert.equal(head.status,200);
+  assert.equal(await head.text(),'');
+  const put = await worker.fetch(new Request(origin+'/api/join',{method:'PUT'}),env);
+  assert.equal(put.status,405);
+  assert.equal(put.headers.get('allow'),'GET, HEAD, POST');
   assert.equal((await worker.fetch(new Request(origin+'/api/join',{method:'POST'}),env)).status,503);
 });
 
@@ -52,6 +61,8 @@ test('intake validates origin, payload and Turnstile and stores the record and a
   assert.equal(rows[1].updates_opt_in,1);
   assert.ok(rows[1].updates_opt_in_at);
   assert.ok(rows.every(row=>row.next_followup_at));
-  assert.equal(sqlite.prepare('SELECT count(*) AS n FROM iho_interest_events').get().n,2);
+  assert.equal(sqlite.prepare('SELECT count(*) AS n FROM iho_interest_events').get().n,4);
+  assert.equal(sqlite.prepare("SELECT count(*) AS n FROM iho_interest_events WHERE event_type='submitted'").get().n,2);
+  assert.equal(sqlite.prepare("SELECT count(*) AS n FROM iho_interest_events WHERE event_type='brevo_sync_failed'").get().n,2);
   sqlite.close();
 });

@@ -82,5 +82,14 @@ export async function onRequestPost({request,env}){
     return json({error:'Could not save your enquiry. Please retry.'},503);
   }
 }
-export async function onRequestGet(){return json({error:'Method not allowed'},405)}
+export async function onRequestGet({request}={}){
+  const headers={
+    'Content-Type':'application/json; charset=utf-8',
+    'Cache-Control':'no-store',
+    'Allow':'GET, HEAD, POST',
+    'X-Robots-Tag':'noindex, nofollow'
+  };
+  const body=request?.method==='HEAD'?null:JSON.stringify({ok:true,endpoint:'Iho interest intake',method:'POST'});
+  return new Response(body,{status:200,headers});
+}
 
