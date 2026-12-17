@@ -8,10 +8,19 @@ const origin = 'https://iho.co.nz';
 const fixture = { name:'Fictional Person',email:'fictional@example.invalid',trust:'Example Trust',
   region:'Bay of Plenty',role:'Trustee',message:'Fictional enquiry',updates_opt_in:false,turnstile_token:'fixture' };
 
-test('existing site assets are delegated and intake fails closed without bindings', async () => {
+test('existing site assets are delegated and the intake endpoint is crawl-safe', async () => {
   const env = { ASSETS:{ fetch: request => new Response(new URL(request.url).pathname) } };
   assert.equal(await (await worker.fetch(new Request(origin),env)).text(),'/');
-  assert.equal((await worker.fetch(new Request(origin+'/api/join'),env)).status,405);
+  const discovery = await worker.fetch(new Request(origin+'/api/join'),env);
+  assert.equal(discovery.status,200);
+  assert.equal(discovery.headers.get('x-robots-tag'),'noindex, nofollow');
+  assert.equal((await discovery.json()).method,'POST');
+  const head = await worker.fetch(new Request(origin+'/api/join',{method:'HEAD'}),env);
+  assert.equal(head.status,200);
+  assert.equal(await head.text(),'');
+  const put = await worker.fetch(new Request(origin+'/api/join',{method:'PUT'}),env);
+  assert.equal(put.status,405);
+  assert.equal(put.headers.get('allow'),'GET, HEAD, POST');
   assert.equal((await worker.fetch(new Request(origin+'/api/join',{method:'POST'}),env)).status,503);
 });
 
