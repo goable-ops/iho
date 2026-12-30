@@ -14,9 +14,16 @@
     "binding": "ASSETS",
     "run_worker_first": [
       "/api/join",
-      "/api/join/"
+      "/api/join/",
+      "/api/rauemi/*"
     ]
   },
+  "r2_buckets": [
+    {
+      "binding": "IHO_RAUEMI_FILES",
+      "bucket_name": "iho-rauemi-private"
+    }
+  ],
   "d1_databases": [
     {
       "binding": "IHO_INTAKE_DB",
