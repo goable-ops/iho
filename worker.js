@@ -1,4 +1,5 @@
 import { onRequestPost, onRequestGet } from './functions/api/join.js';
+import { handleRauemi } from './functions/api/rauemi.mjs';
 
 export default {
   fetch(request, env) {
@@ -16,6 +17,7 @@ export default {
         }
       });
     }
+    if (pathname.startsWith('/api/rauemi/')) return handleRauemi(request, env);
     return env.ASSETS.fetch(request);
   }
 };
