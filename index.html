@@ -96,7 +96,7 @@ if('IntersectionObserver' in window){
 eoiForm.addEventListener('focusin',loadIhoVerifier);
 
 window.onIhoTurnstileLoad=()=>{
-  eoiWidgetId=window.turnstile.render('#eoi-turnstile',{sitekey:'0x4AAAAAAGgqrXyKVFF78fIl',action:'iho_join',theme:'light'});
+  eoiWidgetId=window.turnstile.render('#eoi-turnstile',{sitekey:'0x4AAAAAAGgqrXyKVFF78fIl',action:'iho_join',theme:'light',size:document.getElementById('eoi-turnstile').clientWidth<300?'compact':'flexible'});
 };
 async function sub(){
   if(eoiSubmitting)return;
