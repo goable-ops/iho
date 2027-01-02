@@ -3,3 +3,5 @@
 /worker.js
 /wrangler.jsonc
 /INTAKE_ROLLOUT.md
+/.git/
+/.wrangler/
