@@ -76,3 +76,16 @@ html{scroll-padding-top:106px}body{font-family:var(--body);line-height:1.65;font
 .eyebrow{color:var(--gold-deep)}
 .hero .eyebrow,.dark .eyebrow,.vision-band .eyebrow{color:var(--gold-light)}
 @media(max-width:800px){.home-hero,.hero-copy{background:var(--brand-gradient)}.home-hero::after{display:none}.hero-background{background:var(--forest-deep)}}
+
+/* Taku Karakia's existing signature woven/diamond artwork is shared across Iho. */
+:root{--iho-weave:url('/iho-weave.svg');--gold-light:#e9cc93}
+.site-header{isolation:isolate}
+.site-header::before,.hero:not(.home-hero)::before,.section.dark::before,.karakia-panel::before,.partner-callout::before,.footer::before{content:"";position:absolute;inset:0 0 0 auto;width:min(58%,560px);background:var(--iho-weave) no-repeat center right;background-size:auto 155%;opacity:.21;mask-image:linear-gradient(90deg,transparent 0%,#000 46%);z-index:-1;pointer-events:none}
+.hero:not(.home-hero),.section.dark,.karakia-panel,.partner-callout,.footer{position:relative;isolation:isolate}
+.karakia-panel::before,.partner-callout::before{width:65%;opacity:.20}
+.footer::before{width:min(50%,500px);opacity:.15}
+.site-header::before{width:min(55%,480px);opacity:.22;background-size:auto 260%}
+.card,.resource,.readiness-page .panel{position:relative;isolation:isolate}
+.card::after,.resource::after,.readiness-page .panel::after{content:"";position:absolute;inset:0 0 auto auto;width:min(45%,155px);height:104px;opacity:.095;background:var(--iho-weave) no-repeat top right;background-size:195px auto;mask-image:linear-gradient(120deg,transparent 0%,#000 62%);z-index:-1;pointer-events:none}
+@media(max-width:800px){.hero-copy{position:relative;isolation:isolate}.hero-copy::before{content:"";position:absolute;inset:0 0 0 auto;width:80%;background:var(--iho-weave) no-repeat 50% center;background-size:auto 118%;opacity:.23;mask-image:linear-gradient(90deg,transparent,#000 80%);z-index:-1;pointer-events:none}.site-header::before{width:65%;opacity:.21}.hero:not(.home-hero)::before,.section.dark::before{width:75%;opacity:.18}.card::after,.resource::after,.readiness-page .panel::after{opacity:.085}}
+@media(forced-colors:active){.site-header::before,.hero-copy::before,.hero:not(.home-hero)::before,.section.dark::before,.card::after,.resource::after,.readiness-page .panel::after,.karakia-panel::before,.partner-callout::before,.footer::before{display:none}}
